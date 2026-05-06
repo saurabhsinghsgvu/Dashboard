@@ -1,0 +1,432 @@
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans); }
+.dash { padding: 1.25rem 1rem; }
+.header { margin-bottom: 1.25rem; }
+.header h1 { font-size: 20px; font-weight: 500; color: var(--color-text-primary); }
+.header p { font-size: 13px; color: var(--color-text-secondary); margin-top: 3px; }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-bottom: 1.25rem; }
+.metric { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 0.85rem 1rem; }
+.metric-label { font-size: 12px; color: var(--color-text-secondary); margin-bottom: 4px; }
+.metric-value { font-size: 22px; font-weight: 500; color: var(--color-text-primary); }
+.metric-sub { font-size: 11px; color: var(--color-text-tertiary); margin-top: 2px; }
+.charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.charts-row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1rem 1.25rem; }
+.card-title { font-size: 13px; font-weight: 500; color: var(--color-text-secondary); margin-bottom: 0.85rem; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; font-size: 11px; color: var(--color-text-secondary); }
+.legend span { display: flex; align-items: center; gap: 4px; }
+.legend-dot { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
+.filter-row { display: flex; gap: 8px; align-items: center; margin-bottom: 1rem; font-size: 12px; flex-wrap: wrap; }
+.filter-row label { color: var(--color-text-secondary); }
+select { font-size: 12px; padding: 4px 8px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-secondary); background: var(--color-background-primary); color: var(--color-text-primary); }
+.pill { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 3px 10px; border-radius: 99px; font-weight: 500; }
+.pill-ok { background: #EAF3DE; color: #3B6D11; }
+.pill-warn { background: #FAEEDA; color: #854F0B; }
+.pill-bad { background: #FCEBEB; color: #A32D2D; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; font-size: 12px; border-collapse: collapse; }
+th { text-align: left; color: var(--color-text-secondary); font-weight: 500; padding: 6px 8px; border-bottom: 0.5px solid var(--color-border-tertiary); white-space: nowrap; }
+td { padding: 5px 8px; border-bottom: 0.5px solid var(--color-border-tertiary); color: var(--color-text-primary); white-space: nowrap; }
+tr:last-child td { border-bottom: none; }
+</style>
+
+<div class="dash">
+  <div class="header">
+    <h1>Purulia district — groundwater quality</h1>
+    <p>Monitoring data · 2019–2023 · West Bengal, India</p>
+  </div>
+
+  <div class="filter-row">
+    <label>Year:</label>
+    <select id="yearSel">
+      <option value="all">All years</option>
+      <option value="2019">2019</option>
+      <option value="2020">2020</option>
+      <option value="2021">2021</option>
+      <option value="2022">2022</option>
+      <option value="2023">2023</option>
+    </select>
+    <label style="margin-left:8px;">Parameter:</label>
+    <select id="paramSel">
+      <option value="EC">Electrical conductivity</option>
+      <option value="pH">pH</option>
+      <option value="TDS">Total dissolved solids</option>
+      <option value="TH">Total hardness</option>
+      <option value="Cl">Chloride</option>
+      <option value="NO3">Nitrate</option>
+      <option value="F">Fluoride</option>
+    </select>
+  </div>
+
+  <div class="metrics" id="metrics"></div>
+
+  <div class="charts-row">
+    <div class="card">
+      <div class="card-title">Avg EC by subdistrict (µS/cm)</div>
+      <div id="leg1" class="legend"></div>
+      <div style="position:relative;width:100%;height:220px;">
+        <canvas id="barChart" role="img" aria-label="Bar chart of average EC by subdistrict"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Annual trend — selected parameter</div>
+      <div id="leg2" class="legend"></div>
+      <div style="position:relative;width:100%;height:220px;">
+        <canvas id="trendChart" role="img" aria-label="Line chart of annual parameter trend"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="charts-row3">
+    <div class="card">
+      <div class="card-title">pH distribution</div>
+      <div style="position:relative;width:100%;height:180px;">
+        <canvas id="phChart" role="img" aria-label="Bar chart showing pH distribution"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">EC vs TDS scatter</div>
+      <div style="position:relative;width:100%;height:180px;">
+        <canvas id="scatterChart" role="img" aria-label="Scatter plot of EC vs TDS"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Ion composition (avg mg/L)</div>
+      <div id="leg3" class="legend"></div>
+      <div style="position:relative;width:100%;height:180px;">
+        <canvas id="ionChart" role="img" aria-label="Doughnut chart of ion composition"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Sample locations — water quality status</div>
+    <div class="table-wrap">
+      <table id="sampleTable">
+        <thead><tr>
+          <th>Location</th><th>Subdistrict</th><th>Year</th>
+          <th>pH</th><th>EC (µS/cm)</th><th>TDS (mg/L)</th>
+          <th>Hardness</th><th>Cl (mg/L)</th><th>NO₃ (mg/L)</th><th>F (mg/L)</th><th>Status</th>
+        </tr></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const RAW = [
+  {loc:"Arsha",sub:"Arsha",yr:2019,pH:8.07,EC:576,TDS:332,TH:190,Cl:78,NO3:0,F:0.31,HCO3:220,Ca:16,Mg:36,Na:43,K:16,SO4:7},
+  {loc:"Hansla More",sub:"Arsha",yr:2019,pH:8,EC:260,TDS:147,TH:105,Cl:21,NO3:2,F:0.64,HCO3:128,Ca:14,Mg:17,Na:12,K:2,SO4:0},
+  {loc:"Kantadihi",sub:"Arsha",yr:2019,pH:7.89,EC:1984,TDS:1089,TH:865,Cl:557,NO3:4,F:0.1,HCO3:214,Ca:60,Mg:174,Na:94,K:8,SO4:62},
+  {loc:"Baghmundi",sub:"Bagmundi",yr:2019,pH:7.85,EC:1386,TDS:765,TH:465,Cl:266,NO3:43,F:0.28,HCO3:214,Ca:22,Mg:100,Na:89,K:28,SO4:88},
+  {loc:"Korenge",sub:"Bagmundi",yr:2019,pH:7.81,EC:250,TDS:147,TH:105,Cl:18,NO3:5,F:1.17,HCO3:128,Ca:16,Mg:16,Na:11,K:2,SO4:0},
+  {loc:"Namsole",sub:"Balarampur",yr:2019,pH:7.94,EC:286,TDS:157,TH:115,Cl:28,NO3:0,F:0.37,HCO3:122,Ca:24,Mg:13,Na:15,K:2,SO4:0},
+  {loc:"Bamundiha",sub:"Purulia I",yr:2019,pH:7.84,EC:311,TDS:188,TH:105,Cl:50,NO3:3,F:0.08,HCO3:116,Ca:22,Mg:12,Na:29,K:2,SO4:0},
+  {loc:"Barabazar",sub:"Barabazar",yr:2019,pH:8.08,EC:1728,TDS:943,TH:540,Cl:312,NO3:37,F:0.34,HCO3:403,Ca:58,Mg:96,Na:106,K:65,SO4:24},
+  {loc:"Takariya",sub:"Barabazar",yr:2019,pH:7.86,EC:701,TDS:415,TH:200,Cl:96,NO3:24,F:0.64,HCO3:165,Ca:12,Mg:41,Na:62,K:15,SO4:63},
+  {loc:"Dhabani",sub:"Bundwan",yr:2019,pH:8.08,EC:709,TDS:393,TH:305,Cl:99,NO3:40,F:0.27,HCO3:207,Ca:8,Mg:69,Na:24,K:9,SO4:17},
+  {loc:"Bishpuria",sub:"Hura",yr:2019,pH:7.82,EC:1047,TDS:592,TH:485,Cl:266,NO3:17,F:0.19,HCO3:171,Ca:16,Mg:108,Na:42,K:2,SO4:37},
+  {loc:"Duriakata",sub:"Hura",yr:2019,pH:8.15,EC:414,TDS:248,TH:160,Cl:35,NO3:7,F:0.24,HCO3:201,Ca:36,Mg:17,Na:29,K:1,SO4:0},
+  {loc:"Keshargarh",sub:"Hura",yr:2019,pH:8.24,EC:1430,TDS:791,TH:530,Cl:252,NO3:39,F:0.16,HCO3:360,Ca:14,Mg:120,Na:88,K:15,SO4:43},
+  {loc:"Kulabahal",sub:"Hura",yr:2019,pH:8.13,EC:967,TDS:552,TH:220,Cl:138,NO3:86,F:0.26,HCO3:195,Ca:22,Mg:40,Na:85,K:39,SO4:22},
+  {loc:"Lalpur",sub:"Hura",yr:2019,pH:8.02,EC:683,TDS:403,TH:220,Cl:96,NO3:34,F:0.28,HCO3:177,Ca:12,Mg:46,Na:59,K:9,SO4:39},
+  {loc:"Narayanpur",sub:"Jaipur",yr:2019,pH:7.97,EC:441,TDS:259,TH:140,Cl:35,NO3:0,F:0.37,HCO3:159,Ca:12,Mg:27,Na:45,K:0,SO4:43},
+  {loc:"Tulin",sub:"Jhalda I",yr:2019,pH:7.88,EC:1221,TDS:678,TH:345,Cl:305,NO3:16,F:0.24,HCO3:128,Ca:16,Mg:74,Na:122,K:8,SO4:57},
+  {loc:"Durgu",sub:"Jhalda I",yr:2019,pH:7.94,EC:1153,TDS:630,TH:440,Cl:280,NO3:84,F:0.16,HCO3:134,Ca:14,Mg:98,Na:67,K:5,SO4:0},
+  {loc:"Kotshila",sub:"Jaipur",yr:2019,pH:7.69,EC:838,TDS:464,TH:290,Cl:174,NO3:8,F:0.23,HCO3:116,Ca:10,Mg:64,Na:67,K:4,SO4:67},
+  {loc:"Joypur",sub:"Jaipur",yr:2019,pH:7.78,EC:2208,TDS:1222,TH:575,Cl:436,NO3:225,F:0.62,HCO3:134,Ca:14,Mg:131,Na:193,K:28,SO4:112},
+  {loc:"Indrabil",sub:"Kashipur",yr:2019,pH:8.23,EC:1325,TDS:745,TH:525,Cl:145,NO3:20,F:0.16,HCO3:573,Ca:20,Mg:115,Na:88,K:7,SO4:0},
+  {loc:"Napara",sub:"Kashipur",yr:2019,pH:7.74,EC:863,TDS:481,TH:295,Cl:113,NO3:43,F:0.12,HCO3:195,Ca:14,Mg:63,Na:49,K:13,SO4:66},
+  {loc:"Sindurpur",sub:"Manbazar I",yr:2019,pH:8.35,EC:958,TDS:527,TH:290,Cl:113,NO3:41,F:0.52,HCO3:214,Ca:30,Mg:52,Na:63,K:31,SO4:51},
+  {loc:"Khariduyara",sub:"Manbazar II",yr:2019,pH:8.2,EC:758,TDS:421,TH:245,Cl:124,NO3:0,F:0.36,HCO3:256,Ca:16,Mg:50,Na:72,K:3,SO4:0},
+  {loc:"Manbazar",sub:"Manbazar I",yr:2019,pH:8.05,EC:694,TDS:381,TH:130,Cl:103,NO3:0,F:0.24,HCO3:220,Ca:14,Mg:23,Na:91,K:1,SO4:15},
+  {loc:"Nituria",sub:"Neturia",yr:2019,pH:7.98,EC:623,TDS:347,TH:225,Cl:53,NO3:29,F:0.37,HCO3:201,Ca:20,Mg:43,Na:41,K:3,SO4:35},
+  {loc:"Anara",sub:"Para",yr:2019,pH:7.83,EC:820,TDS:449,TH:230,Cl:110,NO3:28,F:0.08,HCO3:207,Ca:10,Mg:50,Na:76,K:2,SO4:47},
+  {loc:"Deuli",sub:"Para",yr:2019,pH:8.09,EC:800,TDS:454,TH:340,Cl:138,NO3:31,F:0.19,HCO3:183,Ca:18,Mg:72,Na:42,K:1,SO4:39},
+  {loc:"Kashiberia",sub:"Para",yr:2019,pH:8.32,EC:1410,TDS:812,TH:445,Cl:174,NO3:0,F:0.41,HCO3:354,Ca:66,Mg:68,Na:114,K:11,SO4:162},
+  {loc:"Damodarpur",sub:"Puncha",yr:2019,pH:7.9,EC:1791,TDS:980,TH:735,Cl:379,NO3:176,F:0.31,HCO3:153,Ca:26,Mg:163,Na:65,K:4,SO4:74},
+  {loc:"Kenda",sub:"Puncha",yr:2019,pH:7.9,EC:476,TDS:288,TH:115,Cl:64,NO3:0,F:0.18,HCO3:183,Ca:12,Mg:21,Na:63,K:8,SO4:9},
+  {loc:"Kulgara",sub:"Puncha",yr:2019,pH:7.77,EC:155,TDS:92,TH:55,Cl:11,NO3:0,F:0.18,HCO3:79,Ca:14,Mg:5,Na:13,K:1,SO4:0},
+  {loc:"Chakaltore",sub:"Purulia I",yr:2019,pH:7.98,EC:542,TDS:308,TH:205,Cl:82,NO3:21,F:0.68,HCO3:153,Ca:16,Mg:40,Na:36,K:2,SO4:18},
+  {loc:"Dhobakata",sub:"Purulia II",yr:2019,pH:8.15,EC:1168,TDS:641,TH:330,Cl:191,NO3:17,F:0.38,HCO3:281,Ca:30,Mg:62,Na:112,K:3,SO4:53},
+  {loc:"Imundi",sub:"Purulia I",yr:2019,pH:7.95,EC:1560,TDS:859,TH:440,Cl:347,NO3:33,F:0.13,HCO3:299,Ca:14,Mg:98,Na:133,K:38,SO4:13},
+  {loc:"Pandrama",sub:"Purulia I",yr:2019,pH:7.9,EC:820,TDS:457,TH:325,Cl:167,NO3:35,F:0.23,HCO3:116,Ca:18,Mg:68,Na:47,K:4,SO4:48},
+  {loc:"Kustar",sub:"Purulia II",yr:2019,pH:8.3,EC:685,TDS:407,TH:250,Cl:64,NO3:18,F:0.08,HCO3:323,Ca:14,Mg:52,Na:53,K:8,SO4:0},
+  {loc:"Podalaroad",sub:"Purulia II",yr:2019,pH:7.81,EC:2108,TDS:1161,TH:730,Cl:415,NO3:259,F:0.73,HCO3:201,Ca:70,Mg:135,Na:121,K:8,SO4:30},
+  {loc:"Bero",sub:"Raghunathpur I",yr:2019,pH:7.98,EC:435,TDS:263,TH:115,Cl:46,NO3:0,F:0.06,HCO3:146,Ca:12,Mg:21,Na:54,K:2,SO4:39},
+  {loc:"Balitora",sub:"Santuri",yr:2019,pH:7.6,EC:937,TDS:513,TH:300,Cl:142,NO3:3,F:0.86,HCO3:183,Ca:16,Mg:63,Na:79,K:3,SO4:95},
+  {loc:"Santuri",sub:"Santuri",yr:2019,pH:7.9,EC:375,TDS:213,TH:165,Cl:57,NO3:0,F:0.24,HCO3:116,Ca:22,Mg:27,Na:15,K:4,SO4:18},
+  {loc:"Gaurandih",sub:"Kashipur",yr:2019,pH:7.75,EC:1943,TDS:1085,TH:540,Cl:326,NO3:279,F:0.41,HCO3:146,Ca:18,Mg:120,Na:168,K:9,SO4:74},
+  {loc:"Palash Kola",sub:"Kashipur",yr:2019,pH:7.83,EC:2548,TDS:1416,TH:880,Cl:542,NO3:214,F:0.76,HCO3:122,Ca:18,Mg:203,Na:155,K:3,SO4:205},
+  {loc:"Simla",sub:"Kashipur",yr:2019,pH:7.83,EC:1195,TDS:660,TH:475,Cl:372,NO3:3,F:0.27,HCO3:104,Ca:12,Mg:108,Na:71,K:4,SO4:26},
+  {loc:"Ukma",sub:"Jhalda II",yr:2019,pH:8.21,EC:698,TDS:406,TH:210,Cl:128,NO3:5,F:0.84,HCO3:177,Ca:16,Mg:41,Na:76,K:5,SO4:27},
+  {loc:"Ankro",sub:"Manbazar II",yr:2019,pH:8.05,EC:561,TDS:307,TH:175,Cl:60,NO3:4,F:0.45,HCO3:238,Ca:8,Mg:38,Na:48,K:4,SO4:0},
+  {loc:"Para",sub:"Para",yr:2019,pH:8.25,EC:1322,TDS:728,TH:395,Cl:170,NO3:179,F:0.24,HCO3:268,Ca:18,Mg:85,Na:103,K:9,SO4:0},
+  {loc:"Bagda",sub:"Puncha",yr:2019,pH:7.87,EC:650,TDS:356,TH:280,Cl:103,NO3:0,F:0.18,HCO3:214,Ca:18,Mg:57,Na:22,K:6,SO4:21},
+  {loc:"Puncha",sub:"Puncha",yr:2019,pH:8.03,EC:1985,TDS:1106,TH:590,Cl:369,NO3:83,F:0.14,HCO3:281,Ca:24,Mg:129,Na:192,K:5,SO4:134},
+  {loc:"Tamna",sub:"Purulia I",yr:2019,pH:7.96,EC:1159,TDS:640,TH:395,Cl:252,NO3:73,F:0.23,HCO3:153,Ca:12,Mg:89,Na:82,K:3,SO4:36},
+  {loc:"Baghmundi",sub:"Bagmundi",yr:2020,pH:8.3,EC:1108,TDS:612,TH:372,Cl:213,NO3:34,F:0.22,HCO3:171,Ca:18,Mg:80,Na:71,K:22,SO4:71},
+  {loc:"Korenge",sub:"Bagmundi",yr:2020,pH:7.5,EC:252,TDS:148,TH:106,Cl:18,NO3:5,F:1.18,HCO3:129,Ca:16,Mg:16,Na:11,K:2,SO4:0},
+  {loc:"Namsole",sub:"Balarampur",yr:2020,pH:8,EC:400,TDS:220,TH:161,Cl:40,NO3:0,F:0.52,HCO3:171,Ca:34,Mg:19,Na:21,K:2,SO4:0},
+  {loc:"Takariya",sub:"Barabazar",yr:2020,pH:7.7,EC:762,TDS:451,TH:217,Cl:104,NO3:26,F:0.7,HCO3:179,Ca:13,Mg:45,Na:68,K:16,SO4:68},
+  {loc:"Bishpuria",sub:"Hura",yr:2020,pH:7.9,EC:1383,TDS:782,TH:641,Cl:351,NO3:22,F:0.25,HCO3:226,Ca:21,Mg:143,Na:56,K:3,SO4:49},
+  {loc:"Duriakata",sub:"Hura",yr:2020,pH:8.3,EC:611,TDS:366,TH:236,Cl:52,NO3:10,F:0.35,HCO3:297,Ca:53,Mg:25,Na:42,K:2,SO4:0},
+  {loc:"Katagora",sub:"Hura",yr:2020,pH:7.8,EC:1563,TDS:870,TH:469,Cl:156,NO3:35,F:0.13,HCO3:561,Ca:15,Mg:105,Na:121,K:41,SO4:54},
+  {loc:"Keshargarh",sub:"Hura",yr:2020,pH:7.9,EC:1923,TDS:1063,TH:713,Cl:338,NO3:52,F:0.22,HCO3:484,Ca:19,Mg:162,Na:119,K:20,SO4:58},
+  {loc:"Lalpur",sub:"Hura",yr:2020,pH:8.2,EC:376,TDS:222,TH:121,Cl:53,NO3:19,F:0.15,HCO3:97,Ca:7,Mg:25,Na:33,K:5,SO4:21},
+  {loc:"Narayanpur",sub:"Jaipur",yr:2020,pH:8.1,EC:373,TDS:219,TH:118,Cl:30,NO3:0,F:0.31,HCO3:134,Ca:10,Mg:23,Na:38,K:0,SO4:36},
+  {loc:"Durgu",sub:"Jhalda I",yr:2020,pH:8,EC:1284,TDS:702,TH:490,Cl:312,NO3:93,F:0.18,HCO3:149,Ca:16,Mg:110,Na:75,K:5,SO4:0},
+  {loc:"Kotshila",sub:"Jaipur",yr:2020,pH:7.9,EC:468,TDS:259,TH:162,Cl:97,NO3:4,F:0.13,HCO3:65,Ca:6,Mg:36,Na:37,K:2,SO4:37},
+  {loc:"Napara",sub:"Kashipur",yr:2020,pH:7.8,EC:1249,TDS:696,TH:427,Cl:164,NO3:62,F:0.17,HCO3:283,Ca:20,Mg:91,Na:72,K:19,SO4:96},
+  {loc:"Manbazar",sub:"Manbazar I",yr:2020,pH:7.8,EC:868,TDS:476,TH:163,Cl:129,NO3:0,F:0.3,HCO3:275,Ca:18,Mg:29,Na:113,K:1,SO4:19},
+  {loc:"Sindurpur",sub:"Manbazar I",yr:2020,pH:8,EC:817,TDS:450,TH:247,Cl:97,NO3:35,F:0.44,HCO3:226,Ca:26,Mg:45,Na:54,K:27,SO4:44},
+  {loc:"Nituria",sub:"Neturia",yr:2020,pH:8.2,EC:712,TDS:397,TH:257,Cl:61,NO3:33,F:0.42,HCO3:230,Ca:23,Mg:49,Na:47,K:3,SO4:40},
+  {loc:"Anara",sub:"Para",yr:2020,pH:8,EC:588,TDS:322,TH:165,Cl:79,NO3:20,F:0.06,HCO3:149,Ca:7,Mg:36,Na:55,K:1,SO4:34},
+  {loc:"Kashiberia",sub:"Para",yr:2020,pH:8.3,EC:1830,TDS:1054,TH:578,Cl:225,NO3:0,F:0.53,HCO3:459,Ca:86,Mg:88,Na:148,K:15,SO4:211},
+  {loc:"Damodarpur",sub:"Puncha",yr:2020,pH:7.6,EC:1937,TDS:1060,TH:795,Cl:410,NO3:190,F:0.34,HCO3:165,Ca:28,Mg:176,Na:70,K:4,SO4:80},
+  {loc:"Kenda",sub:"Puncha",yr:2020,pH:8,EC:448,TDS:271,TH:108,Cl:60,NO3:0,F:0.17,HCO3:172,Ca:11,Mg:19,Na:59,K:7,SO4:9},
+  {loc:"Kulgara",sub:"Puncha",yr:2020,pH:7.9,EC:173,TDS:102,TH:61,Cl:12,NO3:0,F:0.2,HCO3:89,Ca:16,Mg:5,Na:14,K:1,SO4:0},
+  {loc:"Dhobakata",sub:"Purulia II",yr:2020,pH:8.3,EC:861,TDS:472,TH:243,Cl:141,NO3:13,F:0.28,HCO3:207,Ca:22,Mg:46,Na:83,K:2,SO4:39},
+  {loc:"Imundi",sub:"Purulia I",yr:2020,pH:8,EC:1553,TDS:856,TH:438,Cl:346,NO3:32,F:0.13,HCO3:298,Ca:14,Mg:98,Na:132,K:38,SO4:13},
+  {loc:"Pandrama",sub:"Purulia I",yr:2020,pH:8,EC:703,TDS:391,TH:279,Cl:143,NO3:30,F:0.2,HCO3:99,Ca:15,Mg:58,Na:40,K:3,SO4:41},
+  {loc:"Podalaroad",sub:"Purulia II",yr:2020,pH:7.9,EC:2233,TDS:1230,TH:773,Cl:439,NO3:275,F:0.77,HCO3:213,Ca:74,Mg:143,Na:128,K:8,SO4:31},
+  {loc:"Palash Kola",sub:"Kashipur",yr:2020,pH:8,EC:2766,TDS:1537,TH:955,Cl:589,NO3:233,F:0.83,HCO3:132,Ca:20,Mg:220,Na:168,K:3,SO4:222},
+  {loc:"Para",sub:"Para",yr:2020,pH:8.4,EC:1314,TDS:736,TH:393,Cl:169,NO3:178,F:0.24,HCO3:267,Ca:18,Mg:85,Na:102,K:9,SO4:0},
+  {loc:"Tamna",sub:"Purulia I",yr:2020,pH:7.8,EC:1392,TDS:769,TH:474,Cl:302,NO3:88,F:0.28,HCO3:183,Ca:14,Mg:107,Na:99,K:4,SO4:44},
+  {loc:"Puncha",sub:"Puncha",yr:2021,pH:8.58,EC:481,TDS:268,TH:55,Cl:25,NO3:9,F:0.77,HCO3:140,Ca:10,Mg:7,Na:61,K:27.2,SO4:20},
+  {loc:"Damodarpur",sub:"Puncha",yr:2021,pH:7.72,EC:2290,TDS:1235,TH:895,Cl:404,NO3:49,F:0.48,HCO3:354,Ca:110,Mg:151,Na:65,K:11.3,SO4:229},
+  {loc:"Kenda",sub:"Puncha",yr:2021,pH:7.69,EC:565,TDS:353,TH:135,Cl:82,NO3:9,F:0.58,HCO3:195,Ca:26,Mg:17,Na:63,K:11,SO4:26},
+  {loc:"Kulgara",sub:"Para",yr:2021,pH:7.87,EC:976,TDS:557,TH:290,Cl:85,NO3:4,F:0.85,HCO3:336,Ca:48,Mg:41,Na:75,K:10.7,SO4:87},
+  {loc:"Palash Kola",sub:"Manbazar I",yr:2021,pH:8.03,EC:1097,TDS:669,TH:345,Cl:138,NO3:49,F:0.59,HCO3:323,Ca:44,Mg:57,Na:58,K:47.2,SO4:77},
+  {loc:"Gaurandih",sub:"Kashipur",yr:2021,pH:7.63,EC:2227,TDS:1169,TH:545,Cl:273,NO3:46,F:0.82,HCO3:537,Ca:186,Mg:19,Na:147,K:112.5,SO4:56},
+  {loc:"Podalaroad",sub:"Kashipur",yr:2021,pH:7.79,EC:1316,TDS:754,TH:350,Cl:152,NO3:49,F:0.53,HCO3:329,Ca:80,Mg:36,Na:79,K:56.2,SO4:99},
+  {loc:"Anara",sub:"Para",yr:2021,pH:7.53,EC:1103,TDS:635,TH:340,Cl:124,NO3:23,F:0.77,HCO3:397,Ca:88,Mg:29,Na:77,K:11.6,SO4:39},
+  {loc:"Manbazar",sub:"Manbazar I",yr:2021,pH:7.42,EC:976,TDS:553,TH:310,Cl:113,NO3:15,F:0.46,HCO3:336,Ca:76,Mg:29,Na:79,K:11.6,SO4:23},
+  {loc:"Nituria",sub:"Purulia I",yr:2021,pH:7.72,EC:1338,TDS:790,TH:455,Cl:195,NO3:49,F:0.66,HCO3:317,Ca:114,Mg:41,Na:82,K:10.2,SO4:104},
+  {loc:"Bishpuria",sub:"Hura",yr:2021,pH:7.76,EC:1255,TDS:667,TH:390,Cl:163,NO3:3,F:0.52,HCO3:384,Ca:120,Mg:22,Na:68,K:11.4,SO4:44},
+  {loc:"Kashiberia",sub:"Hura",yr:2021,pH:7.97,EC:443,TDS:283,TH:200,Cl:43,NO3:2,F:0.57,HCO3:207,Ca:14,Mg:40,Na:23,K:11.6,SO4:23},
+  {loc:"Tamna",sub:"Purulia I",yr:2021,pH:7.59,EC:1455,TDS:817,TH:475,Cl:227,NO3:49,F:0.53,HCO3:299,Ca:114,Mg:46,Na:92,K:11.4,SO4:94},
+  {loc:"Para",sub:"Para",yr:2021,pH:7.67,EC:1476,TDS:859,TH:380,Cl:184,NO3:49,F:0.41,HCO3:323,Ca:116,Mg:22,Na:120,K:22.2,SO4:147},
+  {loc:"Manbazar",sub:"Manbazar I",yr:2022,pH:7.87,EC:1007,TDS:null,TH:300,Cl:120.5,NO3:16.6,F:0.3,HCO3:298.9,Ca:58,Mg:37.7,Na:68.2,K:7.3,SO4:2.6},
+  {loc:"Belguma",sub:"Purulia II",yr:2022,pH:8.05,EC:1410,TDS:null,TH:485,Cl:202.1,NO3:37,F:0.57,HCO3:359.9,Ca:102,Mg:55.9,Na:82.8,K:11.6,SO4:1},
+  {loc:"Anara",sub:"Para",yr:2022,pH:7.54,EC:3510,TDS:null,TH:1275,Cl:822.4,NO3:57.9,F:0.32,HCO3:164.7,Ca:294,Mg:131.2,Na:153.6,K:17.7,SO4:255.1},
+  {loc:"Narayanpur",sub:"Jaipur",yr:2022,pH:7.9,EC:402,TDS:null,TH:145,Cl:35.5,NO3:0.4,F:0.51,HCO3:109.8,Ca:26,Mg:19.4,Na:27.3,K:4,SO4:12},
+  {loc:"Jhargo",sub:"Jhalda I",yr:2022,pH:7.95,EC:1169,TDS:null,TH:500,Cl:177.3,NO3:35.9,F:0.77,HCO3:353.8,Ca:98,Mg:62,Na:54,K:1.4,SO4:0.6},
+  {loc:"Tamna",sub:"Purulia I",yr:2022,pH:7.74,EC:1561,TDS:null,TH:550,Cl:244.6,NO3:58.5,F:0.42,HCO3:207.4,Ca:128,Mg:55.9,Na:88.5,K:11.6,SO4:118.4},
+  {loc:"Damodarpur",sub:"Puncha",yr:2022,pH:7.43,EC:2227,TDS:null,TH:870,Cl:425.4,NO3:58,F:0.48,HCO3:244,Ca:186,Mg:98.4,Na:123.6,K:11.1,SO4:182.5},
+  {loc:"Palash Kola",sub:"Kashipur",yr:2022,pH:8,EC:2766,TDS:null,TH:955,Cl:589,NO3:233,F:0.83,HCO3:132,Ca:20,Mg:220,Na:168,K:3,SO4:222},
+  {loc:"Dhabani",sub:"Bundwan",yr:2023,pH:7.19,EC:854,TDS:null,TH:325,Cl:103,NO3:49,F:0.19,HCO3:195,Ca:76,Mg:33,Na:37,K:12,SO4:52},
+  {loc:"Durgu",sub:"Jhalda II",yr:2023,pH:7.88,EC:1420,TDS:null,TH:590,Cl:99,NO3:49,F:0.15,HCO3:146,Ca:140,Mg:58,Na:68,K:4,SO4:360},
+  {loc:"Gaurandih",sub:"Kashipur",yr:2023,pH:7.69,EC:1520,TDS:null,TH:445,Cl:216,NO3:52,F:0.47,HCO3:195,Ca:128,Mg:30,Na:108,K:89,SO4:203},
+  {loc:"Matha",sub:"Puncha",yr:2023,pH:7.26,EC:3550,TDS:null,TH:1585,Cl:113,NO3:53,F:0.14,HCO3:85,Ca:380,Mg:154,Na:97,K:5,SO4:1420},
+  {loc:"Podalroad",sub:"Purulia II",yr:2023,pH:7.62,EC:2010,TDS:null,TH:815,Cl:401,NO3:54,F:0.36,HCO3:134,Ca:164,Mg:98,Na:102,K:6,SO4:238},
+  {loc:"Balitora",sub:"Santuri",yr:2023,pH:7.69,EC:1177,TDS:null,TH:385,Cl:131,NO3:6,F:0.17,HCO3:116,Ca:70,Mg:51,Na:106,K:4,SO4:271},
+];
+
+const SUBDISTRICTS = [...new Set(RAW.map(d=>d.sub))].sort();
+const COLORS = ['#378ADD','#1D9E75','#D85A30','#D4537E','#BA7517','#639922','#E24B4A','#7F77DD','#888780','#0F6E56','#993C1D'];
+
+let charts = {};
+
+function getFiltered() {
+  const yr = document.getElementById('yearSel').value;
+  return yr === 'all' ? RAW : RAW.filter(d => d.yr === +yr);
+}
+
+function getParamKey() {
+  const m = {'EC':'EC','pH':'pH','TDS':'TDS','TH':'TH','Cl':'Cl','NO3':'NO3','F':'F'};
+  return m[document.getElementById('paramSel').value];
+}
+
+function statusPill(d) {
+  const issues = [];
+  if(d.EC > 1500) issues.push('High EC');
+  if(d.NO3 > 45) issues.push('High NO₃');
+  if(d.F > 1.5) issues.push('High F');
+  if(d.TH > 600) issues.push('Hard');
+  if(d.Cl > 250) issues.push('High Cl');
+  if(issues.length === 0) return '<span class="pill pill-ok">Good</span>';
+  if(issues.length === 1) return '<span class="pill pill-warn">Caution</span>';
+  return '<span class="pill pill-bad">Poor</span>';
+}
+
+function updateMetrics(data) {
+  const avgEC = data.reduce((s,d)=>s+d.EC,0)/data.length;
+  const avgPH = data.reduce((s,d)=>s+d.pH,0)/data.length;
+  const fHigh = data.filter(d=>d.F>1.5).length;
+  const no3High = data.filter(d=>d.NO3>45).length;
+  document.getElementById('metrics').innerHTML = `
+    <div class="metric"><div class="metric-label">Samples</div><div class="metric-value">${data.length}</div><div class="metric-sub">monitoring points</div></div>
+    <div class="metric"><div class="metric-label">Avg EC</div><div class="metric-value">${Math.round(avgEC)}</div><div class="metric-sub">µS/cm</div></div>
+    <div class="metric"><div class="metric-label">Avg pH</div><div class="metric-value">${avgPH.toFixed(2)}</div><div class="metric-sub">WHO 6.5–8.5</div></div>
+    <div class="metric"><div class="metric-label">Exceedances</div><div class="metric-value">${fHigh+no3High}</div><div class="metric-sub">F or NO₃ above limit</div></div>
+  `;
+}
+
+function updateBarChart(data) {
+  const subAvg = {};
+  SUBDISTRICTS.forEach(s=>{
+    const rows = data.filter(d=>d.sub===s);
+    if(rows.length) subAvg[s] = Math.round(rows.reduce((a,d)=>a+d.EC,0)/rows.length);
+  });
+  const labels = Object.keys(subAvg);
+  const vals = Object.values(subAvg);
+  const bgColors = labels.map((_,i)=>COLORS[i%COLORS.length]);
+
+  document.getElementById('leg1').innerHTML = '';
+  const leg = document.getElementById('leg1');
+  labels.forEach((l,i)=>{
+    const s = document.createElement('span');
+    s.innerHTML = `<span class="legend-dot" style="background:${bgColors[i]}"></span>${l}`;
+    leg.appendChild(s);
+  });
+
+  if(charts.bar) charts.bar.destroy();
+  charts.bar = new Chart(document.getElementById('barChart'), {
+    type: 'bar',
+    data: { labels, datasets: [{ label:'Avg EC', data: vals, backgroundColor: bgColors, borderRadius: 3 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { font: { size: 10 }, maxRotation: 45, autoSkip: false }, grid: { display: false } },
+        y: { ticks: { font: { size: 11 } }, title: { display: true, text: 'µS/cm', font: { size: 11 } } }
+      }
+    }
+  });
+}
+
+function updateTrendChart() {
+  const param = getParamKey();
+  const label = document.getElementById('paramSel').options[document.getElementById('paramSel').selectedIndex].text;
+  const years = [2019,2020,2021,2022,2023];
+  const avgs = years.map(yr=>{
+    const rows = RAW.filter(d=>d.yr===yr && d[param]!=null);
+    if(!rows.length) return null;
+    return parseFloat((rows.reduce((a,d)=>a+d[param],0)/rows.length).toFixed(2));
+  });
+
+  document.getElementById('leg2').innerHTML = `<span style="display:flex;align-items:center;gap:4px;"><span class="legend-dot" style="background:#378ADD;border-radius:50%;"></span>${label}</span>`;
+
+  if(charts.trend) charts.trend.destroy();
+  charts.trend = new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: {
+      labels: years,
+      datasets: [{
+        label, data: avgs,
+        borderColor: '#378ADD', backgroundColor: 'rgba(55,138,221,0.08)',
+        pointBackgroundColor: '#378ADD', pointRadius: 5, tension: 0.3, fill: true
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { font: { size: 11 } }, grid: { display: false } },
+        y: { ticks: { font: { size: 11 } } }
+      }
+    }
+  });
+}
+
+function updatePhChart(data) {
+  const bins = {'< 7.0':0,'7.0–7.5':0,'7.5–8.0':0,'8.0–8.5':0,'> 8.5':0};
+  data.forEach(d=>{
+    if(d.pH < 7) bins['< 7.0']++;
+    else if(d.pH < 7.5) bins['7.0–7.5']++;
+    else if(d.pH < 8) bins['7.5–8.0']++;
+    else if(d.pH < 8.5) bins['8.0–8.5']++;
+    else bins['> 8.5']++;
+  });
+  const phColors = ['#E24B4A','#EF9F27','#1D9E75','#378ADD','#7F77DD'];
+  if(charts.ph) charts.ph.destroy();
+  charts.ph = new Chart(document.getElementById('phChart'), {
+    type: 'bar',
+    data: { labels: Object.keys(bins), datasets: [{ data: Object.values(bins), backgroundColor: phColors, borderRadius: 3 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { font: { size: 10 } }, grid: { display: false } },
+        y: { ticks: { font: { size: 10 }, stepSize: 5 } }
+      }
+    }
+  });
+}
+
+function updateScatterChart(data) {
+  const pts = data.filter(d=>d.TDS!=null).map(d=>({ x: d.EC, y: d.TDS }));
+  if(charts.scatter) charts.scatter.destroy();
+  charts.scatter = new Chart(document.getElementById('scatterChart'), {
+    type: 'scatter',
+    data: { datasets: [{ label:'EC vs TDS', data: pts, backgroundColor: 'rgba(55,138,221,0.5)', pointRadius: 4 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { title: { display: true, text: 'EC (µS/cm)', font: { size: 10 } }, ticks: { font: { size: 10 } } },
+        y: { title: { display: true, text: 'TDS (mg/L)', font: { size: 10 } }, ticks: { font: { size: 10 } } }
+      }
+    }
+  });
+}
+
+function updateIonChart(data) {
+  const avg = f => parseFloat((data.reduce((a,d)=>a+(d[f]||0),0)/data.length).toFixed(1));
+  const ions = { Ca: avg('Ca'), Mg: avg('Mg'), Na: avg('Na'), K: avg('K'), Cl: avg('Cl'), HCO3: avg('HCO3'), SO4: avg('SO4') };
+  const ionColors = ['#378ADD','#1D9E75','#D85A30','#BA7517','#7F77DD','#D4537E','#888780'];
+  const labels = Object.keys(ions);
+  const vals = Object.values(ions);
+
+  document.getElementById('leg3').innerHTML = labels.map((l,i)=>`<span style="display:flex;align-items:center;gap:4px;"><span class="legend-dot" style="background:${ionColors[i]}"></span>${l}</span>`).join('');
+
+  if(charts.ion) charts.ion.destroy();
+  charts.ion = new Chart(document.getElementById('ionChart'), {
+    type: 'doughnut',
+    data: { labels, datasets: [{ data: vals, backgroundColor: ionColors, borderWidth: 1, borderColor: 'var(--color-background-primary)' }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw.toFixed(1)} mg/L` } } },
+      cutout: '55%'
+    }
+  });
+}
+
+function updateTable(data) {
+  const rows = data.slice(0, 50).map(d=>`
+    <tr>
+      <td>${d.loc}</td>
+      <td>${d.sub}</td>
+      <td>${d.yr}</td>
+      <td>${d.pH.toFixed(2)}</td>
+      <td>${Math.round(d.EC)}</td>
+      <td>${d.TDS!=null?Math.round(d.TDS):'—'}</td>
+      <td>${Math.round(d.TH)}</td>
+      <td>${d.Cl.toFixed(1)}</td>
+      <td>${d.NO3.toFixed(1)}</td>
+      <td>${d.F.toFixed(2)}</td>
+      <td>${statusPill(d)}</td>
+    </tr>`).join('');
+  document.getElementById('tableBody').innerHTML = rows;
+}
+
+function updateAll() {
+  const data = getFiltered();
+  updateMetrics(data);
+  updateBarChart(data);
+  updateTrendChart();
+  updatePhChart(data);
+  updateScatterChart(data);
+  updateIonChart(data);
+  updateTable(data);
+}
+
+document.getElementById('yearSel').addEventListener('change', updateAll);
+document.getElementById('paramSel').addEventListener('change', updateAll);
+updateAll();
+</script>
